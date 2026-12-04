@@ -441,17 +441,25 @@ Meant for `org-agenda-finalize-hook'."
 
 (load! "org-dictation")
 (load! "write-on")
+(load! "writing")
 (add-hook 'org-mode-hook (lambda () (write-on-mode 1)))
+(add-hook 'org-mode-hook #'writing-maybe-enable)
 (map! :map write-on-mode-map
       :localleader
-      (:prefix ("w" . "writing alternatives")
+      (:prefix ("w" . "writing")
        :desc "Suggest alternatives" "g" #'write-on-generate
        :desc "Suggest with instructions" "G" #'write-on-generate-directed
        :desc "Browse alternatives" "c" #'write-on-choose
        :desc "Add your own wording" "a" #'write-on-add
        :desc "Move text to overflow" "s" #'write-on-stash
        :desc "Keep only this wording" "f" #'write-on-flatten
-       :desc "Stop generating" "x" #'write-on-cancel))
+       :desc "Stop generating" "x" #'write-on-cancel
+       :desc "Approve at point" "y" #'writing-accept
+       :desc "Approve region or subtree" "Y" #'writing-accept-all
+       :desc "Reject at point" "n" #'writing-reject
+       :desc "Next to review" "j" #'writing-next
+       :desc "Previous to review" "k" #'writing-previous
+       :desc "Toggle writing file" "w" #'writing-toggle))
 
 ;; Doom scopes :desc to a major mode, so minor-mode maps need command labels.
 (after! which-key
@@ -463,7 +471,13 @@ Meant for `org-agenda-finalize-hook'."
                    (write-on-flatten . "Keep only this wording")
                    (write-on-cancel . "Stop generating")
                    (write-on-edit-finish . "Finish draft and suggest")
-                   (write-on-edit-cancel . "Cancel alternative draft")))
+                   (write-on-edit-cancel . "Cancel alternative draft")
+                   (writing-accept . "Approve at point")
+                   (writing-accept-all . "Approve region or subtree")
+                   (writing-reject . "Reject at point")
+                   (writing-next . "Next to review")
+                   (writing-previous . "Previous to review")
+                   (writing-toggle . "Toggle writing file")))
     (add-to-list 'which-key-replacement-alist
                  (cons (cons nil (concat "\\`" (regexp-quote (symbol-name (car entry))) "\\'"))
                        (cons nil (cdr entry))))))
