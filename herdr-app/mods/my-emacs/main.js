@@ -1,11 +1,12 @@
 // Paste a file path, pick where it lives, Enter opens it in this computer's Emacs
-// (Open in Herdr: a pane beside the focused one). props.selection { pane, terminal }
+// (Open in Herdr: a pane beside the focused one; Open in browser: this computer's
+// Chrome). props.selection { pane, terminal }
 // (the terminal menu) or props.file { path, machine } (the Files panel): open it in
 // Emacs right away, staying open only to fix it. Otherwise the clipboard prefills.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { props, closeOverlay, theme, spaces, focused, panes, run } from "herdr";
-import { sameMachine, onDesktop, clipboard, looksLikePath, openInEmacs, openInHerdr, spaceOfPane, machineForText } from "./open.js";
+import { sameMachine, onDesktop, clipboard, looksLikePath, openInEmacs, openInHerdr, openInBrowser, spaceOfPane, machineForText } from "./open.js";
 
 export default class OpenInEmacs extends View {
   init(_props, cx) {
@@ -60,10 +61,10 @@ export default class OpenInEmacs extends View {
     await this.open(cwd);
   }
 
-  async open(cwd, herdr = false) {
+  async open(cwd, how = openInEmacs) {
     this.busy = true;
     try {
-      await (herdr ? openInHerdr : openInEmacs)(this.text, this.machine, cwd);
+      await how(this.text, this.machine, cwd);
       closeOverlay(props().overlay);
     } catch (error) {
       this.error = String(error.message ?? error);
@@ -71,12 +72,12 @@ export default class OpenInEmacs extends View {
     this.busy = false;
   }
 
-  submit(cx, herdr = false) {
+  submit(cx, how = openInEmacs) {
     if (this.busy || !this.text.trim()) return;
     // Relative paths follow the focused terminal, when it is on the chosen machine.
     const space = spaces().find(s => s.active);
     const cwd = sameMachine(space?.machine ?? null, this.machine) ? focused()?.cwd ?? null : null;
-    cx.spawn(async cx => { await this.open(cwd, herdr); cx.notify(); });
+    cx.spawn(async cx => { await this.open(cwd, how); cx.notify(); });
   }
 
   render(cx) {
@@ -106,7 +107,8 @@ export default class OpenInEmacs extends View {
       .when(Boolean(this.error), el => el.child(div().text_size(11.5).text_color(t.blocked).truncate().child(this.error)))
       .child(h_flex().gap(8).justify_end()
         .child(button("emacs-cancel", "Cancel", false, () => closeOverlay(props().overlay)))
-        .child(button("emacs-herdr", "Open in Herdr", false, (_e, cx) => this.submit(cx, true)))
+        .child(button("emacs-herdr", "Open in Herdr", false, (_e, cx) => this.submit(cx, openInHerdr)))
+        .child(button("emacs-browser", "Open in browser", false, (_e, cx) => this.submit(cx, openInBrowser)))
         .child(button("emacs-open", this.busy ? "Opening…" : "Open in Emacs", true, (_e, cx) => this.submit(cx))));
   }
 }

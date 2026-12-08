@@ -1,7 +1,7 @@
 // Open a path from pasted or selected text in this computer's Emacs, over TRAMP when remote,
-// or in a Herdr pane.
+// in a Herdr pane, or in this computer's Chrome.
 import { exec, home, spaces, panes, machines, readTextFile, run } from "herdr";
-import { SSH_HOSTS, DESKTOP_HOSTNAME, emacsArgs, parsePath } from "./emacs.js";
+import { SSH_HOSTS, DESKTOP_HOSTNAME, emacsArgs, browserArgs, parsePath } from "./emacs.js";
 
 export const sameMachine = (a, b) => (a ? SSH_HOSTS[a] ?? a : null) === (b ? SSH_HOSTS[b] ?? b : null);
 
@@ -27,6 +27,12 @@ export async function openInEmacs(text, machine, cwd) {
   const { path, line, col } = parsePath(text, { cwd, home: home() });
   const result = await exec("emacsclient", emacsArgs(path, machine, line, col));
   if (result.code !== 0) throw new Error(result.stderr.trim() || "emacsclient failed");
+}
+
+export async function openInBrowser(text, machine, cwd) {
+  const { path } = parsePath(text, { cwd, home: home() });
+  const result = await exec("sh", browserArgs(path, machine));
+  if (result.code !== 0) throw new Error(result.stderr.trim() || "google-chrome failed");
 }
 
 // A my-viewer pane beside the focused one. The "desktop" chip names an SSH alias, so

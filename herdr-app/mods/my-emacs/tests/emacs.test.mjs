@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emacsArgs, parsePath } from "../emacs.js";
+import { emacsArgs, browserArgs, parsePath } from "../emacs.js";
 
 test("local files open in a local GUI frame, with daemon fallback", () => {
   assert.deepEqual(emacsArgs("/home/gabriela/org/work.org", null),
@@ -38,4 +38,11 @@ test("pasted text becomes an absolute path with an optional position", () => {
   assert.deepEqual(parsePath("~/org/bell.org:3", ctx), { path: "/home/gabriela/org/bell.org", line: 3, col: null });
   assert.equal(parsePath("file:///tmp/a%20b.org", ctx).path, "/tmp/a b.org");
   assert.equal(parsePath("rel.org", { cwd: null, home: "/h" }).path, "rel.org");
+});
+test("the browser gets the path and SSH alias as literal arguments", () => {
+  const path = '/x/page "$(touch nope)".html';
+  assert.deepEqual(browserArgs(path, null).slice(-2), [path, ""]);
+  assert.deepEqual(browserArgs(path, "desktop").slice(-2), [path, "herdr-desktop"]);
+  assert.throws(() => browserArgs("page.html", null));
+  assert.throws(() => browserArgs("/page.html", "user@host"));
 });

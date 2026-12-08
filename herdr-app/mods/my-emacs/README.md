@@ -20,6 +20,14 @@ read-only code. The file is read again every 3 seconds, and edits that are made
 elsewhere are therefore shown. Enter in the dialog still opens the file in
 Emacs.
 
+The dialog also offers **Open in browser**, which opens the file in this
+computer's Google Chrome. Chrome can't read a file over SSH, so a file on
+another machine is first copied into a new folder under `/tmp`, and Chrome
+opens the copy. Only that one file is copied, and an HTML page from another
+machine therefore shows up without the images and styles beside it. The copy
+isn't updated when the original changes, and the button is clicked again to
+see a later edit.
+
 The GUI runs on the computer displaying Herdr, even in a remote space. Local
 files open directly; remote files open through SSH/TRAMP. Saving writes back
 to the original machine. `emacsclient -n -c -a ""` reuses the local server or

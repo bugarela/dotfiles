@@ -22,17 +22,40 @@ export function parsePath(text, { cwd, home }) {
   return { path: s, line, col };
 }
 
-export function emacsArgs(path, machine, line = null, col = null) {
+// The SSH alias that reaches `machine`, or null for this computer. Rejects paths and
+// hosts that the programs they are passed to could read as something else.
+function sshHost(path, machine) {
   if (!path.startsWith("/") || path.includes("\0") || path.includes("\n")) {
-    throw new Error("Open in Emacs requires an absolute Unix file path");
+    throw new Error("Opening a file requires an absolute Unix file path");
   }
   const host = machine ? SSH_HOSTS[machine] ?? machine : null;
   if (host && !/^[a-zA-Z0-9_.-]+$/.test(host)) {
     throw new Error("Add an SSH alias for this machine in mods/my-emacs/emacs.js");
   }
+  return host;
+}
+
+export function emacsArgs(path, machine, line = null, col = null) {
+  const host = sshHost(path, machine);
   // emacsclient reads +line[:col] even after --; the path always starts with /.
   const position = line ? [`+${line}${col ? `:${col}` : ""}`] : [];
   // No shell or Lisp interpolation. -n returns immediately; -a starts a local
   // daemon if needed; -c creates a GUI frame on this computer, never the host.
   return ["-n", "-c", "-a", "", "--", ...position, host ? `/ssh:${host}:${path}` : path];
+}
+
+// Chrome reads only local files, so a remote file is copied to a temporary folder
+// first; files beside it, such as an HTML page's images, are not copied. setsid
+// detaches Chrome, which exec's 30 s limit would otherwise end.
+const BROWSER = `f=$1
+if [ -n "$2" ]; then
+  d=$(mktemp -d -t herdr-browser.XXXXXX) && scp -q -o BatchMode=yes -- "$2:$1" "$d/" || exit 1
+  f=$d/\${1##*/}
+fi
+setsid -f google-chrome "$f" >/dev/null 2>&1`;
+
+// Arguments for `sh`: the path and host are passed as positional parameters, never
+// spliced into the script.
+export function browserArgs(path, machine) {
+  return ["-c", BROWSER, "browser", path, sshHost(path, machine) ?? ""];
 }
