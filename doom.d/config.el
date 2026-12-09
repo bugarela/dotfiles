@@ -33,7 +33,23 @@
 
 (push (expand-file-name "themes" doom-user-dir) custom-theme-load-path)
 (push (expand-file-name "themes" doom-user-dir) load-path)
-(setq doom-theme 'doom-bugarela)
+(setq doom-theme 'doom-solarized-light)
+
+;; Purple accents in place of doom-solarized-light's blues and teals. A spec
+;; set here replaces the theme's whole spec for that face, so each one repeats
+;; the attributes the theme gave it.
+(custom-theme-set-faces! 'doom-solarized-light
+  '(outline-1 :foreground "#8e5bc8" :weight bold :extend t)
+  '(outline-4 :foreground "#9f86d6" :weight bold :extend t)
+  '(org-meta-line :foreground "#6c71c4")
+  '(org-block :background "#f7f0f3" :extend t)
+  '((org-block-begin-line org-block-end-line) :background "#f1e7f2" :extend t)
+  '(region :background "#e4d9ef" :distant-foreground "#44555b" :extend t)
+  '((cursor doom-modeline-bar) :background "#8e5bc8")
+  '((org-list-dt writing-fringe) :foreground "#8e5bc8")
+  '(hl-line :background "#eadff0")
+  '(line-number-current-line :inherit (hl-line default) :foreground "#556b72"
+    :weight bold :background "#ddcfe8"))
 
 ;; The default Symbols Nerd Font Mono is not installed; use our Nix font.
 (setq nerd-icons-font-family "DroidSansM Nerd Font Mono")

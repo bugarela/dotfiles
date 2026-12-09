@@ -19,7 +19,7 @@
 
 (defface writing-pending
   '((((background dark)) :background "#232c3a" :extend t)
-    (t :background "#e9f0fa" :extend t))
+    (t :background "#efe6f6" :extend t))
   "Agent text and notes awaiting the author's review.")
 
 (defface writing-changed '((t :inherit diff-refine-added))
