@@ -65,6 +65,10 @@
 (package! transient :pin "0cacc84ff0c7df126e194666ff8b8a1e6082e796") ; v0.13.8
 (package! lilypond-mode
   :recipe (:host github :repo "emacsmirror/lilypond" :files ("elisp/*.el")))
+;; Pinned to the commit whose code was read before installing.
+(package! org-table-wrap
+  :recipe (:host github :repo "benthamite/org-table-wrap")
+  :pin "a13daf6a3884741ee8dc89597f88efd4132288e9")
 
 ;; To install SOME-PACKAGE from MELPA, ELPA or emacsmirror:
 ;; (package! some-package)

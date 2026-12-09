@@ -920,6 +920,66 @@ Time-stamp: <>
 
 (add-hook 'org-mode-hook 'visual-line-mode)
 
+;; Wrap text inside the cells of tables too wide for the window, instead of
+;; letting `visual-line-mode' break their rows.
+(use-package! org-table-wrap
+  :hook (org-mode . org-table-wrap-mode)
+  :config
+  ;; Tables are fixed-pitch under `mixed-pitch-mode', so nearly the whole
+  ;; window width is safe to use.
+  (setq org-table-wrap-width-fraction 0.95)
+
+  ;; The package counts widths in the frame's character width and checks the
+  ;; fit on lines that `visual-line-mode' has already wrapped, so under zen's
+  ;; text scaling it draws tables wider than the window. Count in table
+  ;; characters of this buffer instead.
+  (defun my/org-table-wrap-char-scale ()
+    "Canonical columns taken by one `org-table' character in this buffer."
+    (/ (string-pixel-width (propertize "0000000000" 'face 'org-table) (current-buffer))
+       10.0 (frame-char-width)))
+  (defun my/org-table-wrap-available-width (fn &optional pos)
+    (floor (/ (funcall fn pos) (my/org-table-wrap-char-scale))))
+  (defun my/org-table-wrap-table-width (beg end)
+    (save-excursion
+      (goto-char beg)
+      (let ((widest 0))
+        (while (< (point) end)
+          (setq widest (max widest (string-width (buffer-substring (pos-bol) (pos-eol)))))
+          (forward-line 1))
+        widest)))
+  (advice-add 'org-table-wrap--available-width :around #'my/org-table-wrap-available-width)
+  (advice-add 'org-table-wrap--table-width :override #'my/org-table-wrap-table-width)
+
+  ;; Its pixel check redisplays in the middle of wrapping a table. That
+  ;; redisplay applies zen's margins and wraps the table again at the right
+  ;; width, and then the outer call finishes with the wider table it measured
+  ;; before the margins. Counting in table characters already makes the table
+  ;; fit, so skip the check.
+  (defun my/org-table-wrap-fit-display (rows col-widths &rest _)
+    (org-table-wrap--build-display-string rows col-widths))
+  (advice-add 'org-table-wrap--fit-display :override #'my/org-table-wrap-fit-display)
+
+  ;; The package hides the table text and shows the wrapped table as a
+  ;; `before-string'. Emacs draws that string twice when the hidden text holds
+  ;; `display' properties, such as org-modern's table bars, and the hidden
+  ;; table is skipped when the package rescans after a resize. Replace the
+  ;; table text with a `display' overlay instead. The overlay's display string
+  ;; takes its base face from the table's first `|', which org-modern draws as
+  ;; an inverse-video bar, so the overlay turns inverse video off.
+  (defun my/org-table-wrap-display-overlay (beg end display-string)
+    (org-table-wrap--remove-overlay-at beg end)
+    (let ((ov (make-overlay beg (if (eq (char-before end) ?\n) (1- end) end))))
+      (overlay-put ov 'display display-string)
+      (overlay-put ov 'face '(:inverse-video nil))
+      (overlay-put ov 'org-table-wrap t)
+      (overlay-put ov 'evaporate t)
+      (push (org-table-wrap--make-overlay-entry beg end ov) org-table-wrap--overlays)))
+  (advice-add 'org-table-wrap--apply-overlay :override #'my/org-table-wrap-display-overlay))
+
+;; Read Org files in zen: centered, with bigger text. Only file buffers, since
+;; Org also runs its mode hook in temporary buffers for export and parsing.
+(add-hook 'org-mode-hook (lambda () (when buffer-file-name (writeroom-mode 1))))
+
 (add-hook 'org-mode-hook #'org-inline-pdf-mode)
 (defun org-include-img-from-pdf (&rest _)
   "Convert pdf files to image files in org-mode bracket links.
