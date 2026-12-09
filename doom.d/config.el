@@ -290,6 +290,29 @@ Meant for `org-agenda-finalize-hook'."
 (setq mouse-wheel-scroll-amount '(4))
 (setq mouse-wheel-progressive-speed nil)
 
+;; The notched wheel sends whole 4-line steps; animate each one instead of
+;; jumping. The default factor of 2.0 would double the distance per notch.
+(pixel-scroll-precision-mode 1)
+(setq pixel-scroll-precision-interpolation-factor 1.0)
+
+(defvar my/scroll-gc-timer nil)
+(defvar my/scroll-gc-percentage nil)
+
+(defun my/scroll-defer-gc (&rest _)
+  "Hold off garbage collection until the wheel has rested for a second.
+An animated notch redraws about 16 frames and allocates about 3 MB, so
+gcmh's 64 MB threshold would otherwise freeze the scroll for 100+ ms
+every 20 notches."
+  (unless my/scroll-gc-timer
+    (setq my/scroll-gc-percentage gc-cons-percentage
+          gc-cons-percentage 4.0
+          my/scroll-gc-timer
+          (run-with-idle-timer 1 nil (lambda ()
+                                       (setq gc-cons-percentage my/scroll-gc-percentage
+                                             my/scroll-gc-timer nil))))))
+
+(advice-add #'pixel-scroll-precision :before #'my/scroll-defer-gc)
+
 (server-start)
 (require 'org-tempo)
 
