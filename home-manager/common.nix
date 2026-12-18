@@ -134,22 +134,6 @@ let
   };
   todoist = scaleElectronApp pkgs.todoist-electron "todoist-electron";
 
-  # Saver used by xsecurelock: paint the wallpaper into the window xsecurelock
-  # hands us ($XSCREENSAVER_WINDOW). mpv renders a still image cleanly into a
-  # given window id and is already installed; --panscan=1 fills each monitor
-  # while keeping aspect (no distortion), so it adapts to single- and dual-screen
-  # without pre-rendering anything.
-  lockSaver = pkgs.writeShellScript "lock-saver" ''
-    exec ${pkgs.mpv}/bin/mpv \
-      --no-config --no-audio --really-quiet --force-window=yes \
-      --loop-file=inf --image-display-duration=inf \
-      --no-input-default-bindings --input-conf=/dev/null \
-      --osc=no --cursor-autohide=no --no-input-cursor \
-      --panscan=1.0 --keepaspect=yes \
-      --wid="$XSCREENSAVER_WINDOW" \
-      /home/gabriela/dotfiles/wallpaper.jpg
-  '';
-
   # xsecurelock locks the *current* X session in place (no VT switch / new X
   # server), so it doesn't cause the GPU context loss that crashed Chrome under
   # the old `dm-tool lock` greeter, and it blocks until the user authenticates so
@@ -157,12 +141,16 @@ let
   # double-locking. It authenticates through PAM, so the laptop fingerprint
   # (pam_fprintd) works alongside the password.
   #
-  # While locked we stop picom (it composited xsecurelock's windows into the
-  # blinking we saw) and pause dunst (so notifications don't paint over the lock
-  # screen); both are restored on unlock regardless of how the lock ends.
+  # The lock screen uses xsecurelock's built-in blank saver rather than a GL
+  # saver: on the Lunar Lake xe GPU an mpv wallpaper saver failed on every lock
+  # and was respawned every second, piling GPU contexts onto a freshly resumed
+  # GPU (engine resets) and leaving the unlock prompt unusable.
+  #
+  # dunst is paused while locked so notifications don't paint over the lock
+  # screen, and is resumed on unlock regardless of how the lock ends.
   lockScript = pkgs.writeShellScript "lock-screen" ''
     export PATH=${lib.makeBinPath [
-      pkgs.xsecurelock pkgs.systemd pkgs.dunst pkgs.coreutils pkgs.psmisc
+      pkgs.xsecurelock pkgs.dunst pkgs.coreutils pkgs.psmisc
     ]}:$PATH
 
     # Don't lock if camera is in use (Zoom, Google Meet, etc.)
@@ -170,26 +158,21 @@ let
       exit 0
     fi
 
-    restore() {
-      systemctl --user start picom 2>/dev/null || true
-      dunstctl set-paused false 2>/dev/null || true
-    }
-    trap restore EXIT
-
+    trap 'dunstctl set-paused false 2>/dev/null || true' EXIT
     dunstctl set-paused true 2>/dev/null || true
-    systemctl --user stop picom 2>/dev/null || true
 
-    export XSECURELOCK_SAVER=${lockSaver}
     export XSECURELOCK_BLANK_TIMEOUT=120
     export XSECURELOCK_SHOW_DATETIME=1
     export XSECURELOCK_SHOW_HOSTNAME=0
     export XSECURELOCK_PASSWORD_PROMPT=cursor
 
-    # Run in the background and forward xss-lock's SIGTERM (sent on logind unlock)
-    # so the screen always tears down cleanly and `restore` runs.
+    # Run in the background and forward xss-lock's SIGTERM (sent on logind
+    # unlock). xss-lock treats this script's exit as "unlocked" and will start
+    # another locker on the next lock event, so keep waiting until xsecurelock
+    # is really gone; otherwise two lockers end up fighting over the screen.
     xsecurelock & lockpid=$!
     trap 'kill "$lockpid" 2>/dev/null' INT TERM HUP
-    wait "$lockpid"
+    while kill -0 "$lockpid" 2>/dev/null; do wait "$lockpid"; done
   '';
 
   # Temporarily hold off the idle auto-lock ("caffeine"). xss-lock locks on the X

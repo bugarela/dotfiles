@@ -27,6 +27,11 @@
     patches = (old.patches or [ ]) ++ [ ./patches/mesa-iris-xe-recover-failed-submit.patch ];
   });
 
+  # The xe fixes for exec queues across suspend/resume (GuC suspend timeouts,
+  # queue bans during PM suspend) landed in mainline in 2026 and aren't in the
+  # 6.18 LTS branch; without them the render engine is reset after resume.
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+
   # Backlight control
   hardware.acpilight.enable = true;
   services.acpid.enable = true;
