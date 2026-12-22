@@ -34,6 +34,19 @@ let
     exec ${pkgsLatest.nodejs_24}/bin/npm exec --yes --package netlify-cli@27.5.0 -- netlify "$@"
   '';
 
+  # Wispr Flow ships for Linux only as an AppImage, and it can't update itself
+  # from the Nix store: bump the version and hash when it demands a newer one.
+  # It records through pactl and parec, which it looks up on PATH.
+  wispr-flow = pkgs.appimageTools.wrapType2 rec {
+    pname = "wispr-flow";
+    version = "1.6.1898";
+    src = pkgs.fetchurl {
+      url = "https://dl.wisprflow.com/wispr-flow/linux/x64/WisprFlow-${version}-x64.AppImage";
+      hash = "sha256-tZkpVOUVl4rjUHX4TUII6SQ3cUlEG+kXfnep/Yd8IXg=";
+    };
+    extraPkgs = pkgs: [ pkgs.pulseaudio ];
+  };
+
   # Chrome/Vivaldi 152 can crash renderer tabs when pasting clipboard payloads
   # that include Chromium's private/custom web formats (for example the
   # chromium/x-web-custom-data target produced by copies from rich web editors).
@@ -1043,6 +1056,20 @@ in {
 
   systemd.user.services.studio-merges = lib.mkIf hasStudioMerges studioMerges.service;
   systemd.user.timers.studio-merges = lib.mkIf hasStudioMerges studioMerges.timer;
+
+  # Push-to-talk dictation has to be listening before the key is held, and
+  # xmonad doesn't run XDG autostart entries.
+  systemd.user.services.wispr-flow = {
+    Unit = {
+      Description = "Wispr Flow dictation";
+      After = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${wispr-flow}/bin/wispr-flow";
+      Restart = "on-failure";
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
 
   systemd.user.services.polkit-agent = {
     Unit = {
