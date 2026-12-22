@@ -7,6 +7,14 @@
   # The laptop's dedicated agent tunnel reuses this socket after reconnecting.
   services.openssh.settings.StreamLocalBindUnlink = true;
 
+  # A laptop that sleeps or loses its network sends no FIN, and TCP keepalive
+  # would hold its session for over two hours. The tunnel's socket keeps
+  # accepting connections for that long, so desktop SSH picks the laptop agent
+  # and hangs on it. Dropping a client after 45 silent seconds, as the laptop
+  # does with the server, closes the socket and lets desktop 1Password take over.
+  services.openssh.settings.ClientAliveInterval = 15;
+  services.openssh.settings.ClientAliveCountMax = 3;
+
   # The public key already used for Git signing in 1Password. No private key
   # is copied here; verify that the laptop's agent offers it before switching.
   users.users.gabriela.openssh.authorizedKeys.keys = [

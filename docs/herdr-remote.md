@@ -157,8 +157,12 @@ honors this SSH configuration.
 
 A stale socket can remain after a disconnect. The desktop checks whether it
 accepts connections, so a stale inode does not prevent fallback to local
-1Password. Reconnecting replaces it. No socket cleanup or Herdr restart is
-required. Local authentication still requires desktop 1Password to be unlocked.
+1Password. Reconnecting replaces the stale inode. A laptop that sleeps or
+loses its network is a different case, because the desktop's sshd keeps its
+session and the socket keeps accepting connections. The desktop drops a client
+that hasn't answered for 45 seconds, so the socket closes and fallback starts
+within a minute. No socket cleanup or Herdr restart is required.
+Local authentication still requires desktop 1Password to be unlocked.
 `working-from-laptop` runs on the laptop, and `working-from-desktop` runs on
 either machine; desktop agent selection follows automatically.
 
