@@ -37,12 +37,13 @@ import XMonad.Actions.RotSlaves (rotAllDown, rotSlavesDown)
 import XMonad.Actions.Search qualified as S
 import XMonad.Actions.SpawnOn
 import XMonad.Actions.TreeSelect qualified as TS
+import XMonad.Actions.UpdatePointer (updatePointer)
 import XMonad.Actions.WindowGo (runOrRaise)
 import XMonad.Actions.WithAll (killAll, sinkAll)
 import XMonad.Hooks.DynamicLog (PP (..), dynamicLogWithPP, shorten, wrap, xmobarColor, xmobarPP)
 import XMonad.Hooks.EwmhDesktops
 import XMonad.Hooks.ManageDocks (ToggleStruts (..), avoidStruts, docksEventHook, manageDocks)
-import XMonad.Hooks.ManageHelpers (doCenterFloat, doFullFloat, isFullscreen)
+import XMonad.Hooks.ManageHelpers (doCenterFloat, doFullFloat, doRectFloat, isFullscreen)
 import XMonad.Hooks.ServerMode
 import XMonad.Hooks.SetWMName
 import XMonad.Hooks.WorkspaceHistory
@@ -433,6 +434,8 @@ myManageHook =
     [ className =? "Slack" --> doShift (myWorkspaces !! 4),
       (className =? "firefox" <&&> resource =? "Dialog") --> doFloat, -- Float Firefox Dialog
       title =? "Gabriela's note taker" --> doShift "NSP", -- Born hidden on scratchpad ws; M-C-n toggles it
+      -- Doom's org-capture frame, e.g. a voice note: a bit smaller than the scratchpads
+      title =? "doom-capture" --> doRectFloat (W.RationalRect 0.1 0.1 0.8 0.8),
       isAuthPrompt --> (doCenterFloat <+> insertPosition Above Newer)
     ]
     <+> insertPosition Below Newer <> namedScratchpadManageHook myScratchPads
@@ -517,6 +520,9 @@ myKeysP =
     ("M-e", spawn "rofimoji --action type --selector-args=\"-font 'Iosevka Fixed SS12 18'\""),
     ("M-p", spawn "rofi-pass -font \"Iosevka Fixed SS12 12\""),
     ("M-S-l", spawn "loginctl lock-session"),
+    -- Voice note into today's daily note. Wispr Flow ignores Caps Lock while
+    -- Shift is held, so Caps Lock alone then dictates into the frame.
+    ("S-<Caps_Lock>", spawn "emacsclient --eval '(my/voice-note)'"),
     -- , ("M-d", spawn "dmenu_run -i -nf '#BBBBBB' -nb '#0c0c0c' -sb '#2f1e2e' -sf '#EEEEEE' -fn 'monospace-10' -p 'run:'")
     -- , ("M-d", shellPrompt dtXPConfig)   -- Shell Prompt
 
@@ -657,6 +663,8 @@ main = do
               borderWidth = myBorderWidth,
               normalBorderColor = myNormColor,
               focusedBorderColor = myFocusColor,
-              logHook = workspaceHistoryHook >> raiseAuthPrompts
+              -- Wispr Flow shows its dictation bar on the monitor with the pointer,
+              -- so the pointer moves onto the focused window when it is outside it.
+              logHook = workspaceHistoryHook >> raiseAuthPrompts >> updatePointer (0.5, 0.5) (1, 1)
             }
           `additionalKeysP` myKeysP

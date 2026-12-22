@@ -530,6 +530,9 @@ every 20 notches."
 (global-set-key (kbd "S-<f8>") #'my/org-dictation-cancel)
 (global-set-key (kbd "C-<f8>") #'my/voice-edit-toggle)
 (global-set-key (kbd "C-S-<f8>") (cmd! (my/voice-edit-finish t)))
+;; Wispr Flow inserts its transcript by putting it on the clipboard and pressing
+;; C-v, so C-v pastes in insert state.
+(map! :i "C-v" #'yank)
 
 (global-set-key (kbd "<269025093>") "λ")
 (map! :leader
@@ -742,6 +745,33 @@ Time-stamp: <>
         ;;                     "#+title: ${title}\n") :unnarrowed t)
         )
       )
+
+;; Voice notes: Shift+Caps Lock in xmonad, or the controller's right bumper,
+;; opens this frame, and Wispr Flow's push-to-talk then types the dictation
+;; into it. The controller's A and B buttons call `my/capture-frame-finish'.
+
+;; Declared special so that the `let' in `my/voice-note' binds them
+;; dynamically even before Doom's capture code and org-roam-dailies load.
+(defvar +org-capture-fn)
+(defvar org-roam-dailies-capture-templates)
+
+(defun my/voice-note ()
+  "Open a floating capture frame for a voice note in today's daily note."
+  (let ((+org-capture-fn (lambda () (org-roam-dailies-capture-today nil "v")))
+        (org-roam-dailies-capture-templates
+         '(("v" "voice note" entry "* Voice note %<%H:%M>\n%?"
+            :target (file+head "%<%Y-%m-%d>.org" "#+title: %<%Y-%m-%d>\n")))))
+    (+org-capture/open-frame)))
+
+(defun my/capture-frame-finish (&optional abort)
+  "Save the capture in the floating capture frame, or discard it when ABORT.
+Does nothing when no capture frame is open, so a controller button can call
+it from any window."
+  (dolist (frame (frame-list))
+    (with-selected-frame frame
+      (when (+org-capture-frame-p)
+        (with-current-buffer (window-buffer)
+          (if abort (org-capture-kill) (org-capture-finalize)))))))
 
 (use-package org-noter
   :after (:any org pdf-view)
