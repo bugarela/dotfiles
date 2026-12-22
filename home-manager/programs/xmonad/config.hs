@@ -523,6 +523,8 @@ myKeysP =
     -- Voice note into today's daily note. Wispr Flow ignores Caps Lock while
     -- Shift is held, so Caps Lock alone then dictates into the frame.
     ("S-<Caps_Lock>", spawn "emacsclient --eval '(my/voice-note)'"),
+    -- The game controller as a desktop remote; turn it off before playing.
+    ("M-C-g", spawn "if systemctl --user is-active --quiet makima; then systemctl --user stop makima && notify-send Controller 'Desktop bindings off'; else systemctl --user start makima && notify-send Controller 'Desktop bindings on'; fi"),
     -- , ("M-d", spawn "dmenu_run -i -nf '#BBBBBB' -nb '#0c0c0c' -sb '#2f1e2e' -sf '#EEEEEE' -fn 'monospace-10' -p 'run:'")
     -- , ("M-d", shellPrompt dtXPConfig)   -- Shell Prompt
 

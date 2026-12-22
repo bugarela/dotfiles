@@ -1,4 +1,4 @@
-{ pkgs, inputs, lib, ... }:
+{ config, pkgs, inputs, lib, ... }:
 let
   # A disconnected SSH tunnel can leave a socket inode behind. Check that it
   # accepts connections, not just that it exists. No signing request is made.
@@ -43,6 +43,79 @@ in {
   herdr.zoom = 1.3;
 
   programs.mangohud.enable = true;
+
+  # Makima turns the game controller into a desktop remote while it runs, and
+  # M-C-g in xmonad stops it so games get the controller back. Makima picks a
+  # file by the controller's device name, which it has in Xbox 360 mode. While
+  # an app has focus, the file named after its window class replaces the base
+  # file's bindings; settings come from the base file only.
+  xdg.configFile = let
+    toml = pkgs.formats.toml { };
+    shared = {
+      # Wispr Flow's push-to-talk listens for Caps Lock. Under caps:swapescape
+      # the key in the Esc position types Caps Lock, so RT sends that key.
+      remap.ABS_RZ = [ "KEY_ESC" ];
+      # RB opens a voice note in the daily note, and RT then dictates into it.
+      commands.BTN_TR = [ "emacsclient --eval '(my/voice-note)'" ];
+      # Start brings Herdr's workspace to the current monitor, as Super+4 does.
+      remap.BTN_START = [ "KEY_LEFTMETA" "KEY_4" ];
+    };
+  in {
+    "makima/Microsoft X-Box 360 pad.toml".source =
+      toml.generate "makima-controller.toml" (lib.recursiveUpdate shared {
+        # In Emacs, Y records an instruction that Pi applies to the selection or
+        # the buffer. The kernel reports Y as BTN_WEST.
+        commands.BTN_WEST = [ "emacsclient --eval '(my/voice-edit-toggle)'" ];
+        # A saves and B discards the voice note in Doom's capture frame, and
+        # they keep or undo Pi's voice edit.
+        commands.BTN_SOUTH = [ "emacsclient --eval '(progn (my/capture-frame-finish) (my/voice-edit-finish))'" ];
+        commands.BTN_EAST = [ "emacsclient --eval '(progn (my/capture-frame-finish t) (my/voice-edit-finish t))'" ];
+        settings = {
+          # The left stick scrolls like a mouse wheel, by up to 17 notches every
+          # LSTICK_SENSITIVITY milliseconds as it tilts further. Inverting makes
+          # pushing it up scroll up.
+          LSTICK = "scroll";
+          LSTICK_SENSITIVITY = "150";
+          INVERT_SCROLL_AXIS = "true";
+          # The right stick sends one direction at a time, past 40% of its travel.
+          RSTICK = "bind";
+          RSTICK_DEADZONE = "64";
+          "16_BIT_AXIS" = "true";
+          GRAB_DEVICE = "true";
+        };
+      });
+    # In Herdr, A sends a dictated prompt to the agent, the right stick's up
+    # and down switch agents, and its left and right switch tabs.
+    "makima/Microsoft X-Box 360 pad::herdr-app.toml".source =
+      toml.generate "makima-controller-herdr.toml" (lib.recursiveUpdate shared {
+        remap = {
+          BTN_SOUTH = [ "KEY_ENTER" ];
+          RSTICK_UP = [ "KEY_LEFTALT" "KEY_UP" ];
+          RSTICK_DOWN = [ "KEY_LEFTALT" "KEY_DOWN" ];
+          RSTICK_LEFT = [ "KEY_LEFTCTRL" "KEY_PAGEUP" ];
+          RSTICK_RIGHT = [ "KEY_LEFTCTRL" "KEY_PAGEDOWN" ];
+        };
+      });
+  };
+
+  systemd.user.services.makima = {
+    Unit = {
+      Description = "Game controller remapper";
+      After = [ "graphical-session.target" ];
+      # Makima reads its files only at startup, and home-manager restarts a
+      # service only when its unit changes, so the unit names the files.
+      X-Restart-Triggers = lib.mapAttrsToList (_: file: "${file.source}")
+        (lib.filterAttrs (name: _: lib.hasPrefix "makima/" name) config.xdg.configFile);
+    };
+    Service = {
+      ExecStart = "${pkgs.makima}/bin/makima";
+      # Makima exits without a session type, and the systemd user environment
+      # of this X session has none.
+      Environment = "XDG_SESSION_TYPE=x11";
+      Restart = "on-failure";
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
 
   home.packages = [
     pkgs.lutris
