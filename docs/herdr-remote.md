@@ -176,8 +176,10 @@ reconnect.
 **Trust:** while the tunnel is running, processes with your desktop UID (and
 desktop root) can request signatures from the laptop agent, including outside
 Herdr. Private keys are not copied; 1Password's approval/caching policy still
-applies. Stop the tunnel when not needed. This changes fetch/SSH authentication,
-not the existing Git/Jujutsu `op-ssh-sign` commit-signing configuration.
+applies. Stop the tunnel when not needed. Commit signing on the desktop follows
+the tunnel too, because `op-ssh-sign` would ask the desktop's 1Password, where
+nobody sees the prompt. While the tunnel is up, Git and Jujutsu sign with
+`ssh-keygen` through the laptop agent, and otherwise with `op-ssh-sign`.
 
 ## Validate the restriction
 

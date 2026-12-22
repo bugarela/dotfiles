@@ -14,6 +14,17 @@ let
         except OSError:
             sys.exit(1)
   '';
+
+  # op-ssh-sign always asks the desktop's 1Password app, which nobody sees while
+  # working from the laptop, so a push that signs commits would time out.
+  # ssh-keygen takes the same arguments and signs with the agent in
+  # SSH_AUTH_SOCK, so it signs through the tunnel when the tunnel is up.
+  sshSigner = pkgs.writeShellScript "herdr-ssh-signer" ''
+    if ${laptopAgentAvailable}; then
+      SSH_AUTH_SOCK=/home/gabriela/.ssh/herdr-laptop-agent.sock exec ${pkgs.openssh}/bin/ssh-keygen "$@"
+    fi
+    exec /run/current-system/sw/bin/op-ssh-sign "$@"
+  '';
 in {
   imports = [ ./common.nix ];
 
@@ -27,6 +38,9 @@ in {
 
   # libgit2 would bypass OpenSSH's IdentityAgent selection.
   programs.jujutsu.settings.git.subprocess = lib.mkForce true;
+
+  programs.jujutsu.settings.signing.backends.ssh.program = lib.mkForce "${sshSigner}";
+  programs.git.signing.signer = lib.mkForce "${sshSigner}";
 
   # For X-spawned applications like Doom Emacs
   xsession.profileExtra = ''
