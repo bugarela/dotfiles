@@ -481,6 +481,7 @@ every 20 notches."
 (load! "org-dictation")
 (load! "write-on")
 (load! "writing")
+(load! "voice-edit")
 (add-hook 'org-mode-hook (lambda () (write-on-mode 1)))
 (add-hook 'org-mode-hook #'writing-maybe-enable)
 (map! :map write-on-mode-map
@@ -527,6 +528,8 @@ every 20 notches."
        :desc "Cancel alternative draft" "k" #'write-on-edit-cancel))
 (global-set-key (kbd "<f8>") #'write-on-dictation-toggle)
 (global-set-key (kbd "S-<f8>") #'my/org-dictation-cancel)
+(global-set-key (kbd "C-<f8>") #'my/voice-edit-toggle)
+(global-set-key (kbd "C-S-<f8>") (cmd! (my/voice-edit-finish t)))
 
 (global-set-key (kbd "<269025093>") "λ")
 (map! :leader
